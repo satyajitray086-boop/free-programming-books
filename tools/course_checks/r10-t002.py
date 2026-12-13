@@ -1,6 +1,7 @@
 """Bounded redirect verification checker and self-test for R10-T002."""
 
 from datetime import date
+import errno
 import json
 import re
 import socket
@@ -121,6 +122,30 @@ def _is_login_url(url: str) -> bool:
     return any(marker in path for marker in LOGIN_PATH_MARKERS)
 
 
+def _is_timeout_exception(exc: BaseException) -> bool:
+    """Return True if exc or its wrapped reason/cause represents a socket or SSL timeout."""
+    queue: list[BaseException] = [exc]
+    seen: set[int] = set()
+    while queue:
+        cur = queue.pop(0)
+        if id(cur) in seen:
+            continue
+        seen.add(id(cur))
+        if isinstance(cur, (TimeoutError, socket.timeout)):
+            return True
+        if getattr(cur, "errno", None) == errno.ETIMEDOUT:
+            return True
+        if "timed out" in str(cur).lower():
+            return True
+        for attr in ("reason", "__cause__", "__context__"):
+            nested = getattr(cur, attr, None)
+            if isinstance(nested, BaseException):
+                queue.append(nested)
+            elif isinstance(nested, str) and "timed out" in nested.lower():
+                return True
+    return False
+
+
 def _recommendation(status: str, official_url: str | None, observed_on: str, reason: str) -> dict:
     action_map = {
         "ok": "keep",
@@ -167,21 +192,21 @@ def resolve_redirects(
 
         try:
             code, location = fetch_fn(current)
-        except (TimeoutError, socket.timeout):
-            return {
-                "status": "timeout",
-                "final_url": current,
-                "requests_used": len(chain),
-                "chain": chain,
-                "observed_on": obs_date,
-                "recommendation": _recommendation(
-                    "timeout",
-                    None,
-                    obs_date,
-                    "Automated request timed out; do not remove based on a single failure.",
-                ),
-            }
-        except (urllib.error.URLError, ssl.SSLError, OSError) as exc:
+        except (TimeoutError, socket.timeout, urllib.error.URLError, ssl.SSLError, OSError) as exc:
+            if _is_timeout_exception(exc):
+                return {
+                    "status": "timeout",
+                    "final_url": current,
+                    "requests_used": len(chain),
+                    "chain": chain,
+                    "observed_on": obs_date,
+                    "recommendation": _recommendation(
+                        "timeout",
+                        None,
+                        obs_date,
+                        "Automated request timed out; do not remove based on a single failure.",
+                    ),
+                }
             return {
                 "status": "transient_failure",
                 "final_url": current,
@@ -477,6 +502,26 @@ def self_test() -> None:
         assert res["status"] == exp_status, f"Expected {exp_status} for {entry['url']}, got {res}"
         assert res["recommendation"]["action"] == exp_action
         assert res["requests_used"] <= 5
+
+    # 2b. Wrapped socket and SSL handshake timeouts must classify as 'timeout', not 'transient_failure'.
+    def _raise_ssl_timeout(_url: str):
+        raise urllib.error.URLError(ssl.SSLError("_ssl.c:1064: The handshake operation timed out"))
+
+    def _raise_socket_timeout(_url: str):
+        raise urllib.error.URLError(socket.timeout("timed out"))
+
+    def _raise_dns_error(_url: str):
+        raise urllib.error.URLError("Name or service not known")
+
+    ssl_timeout_res = resolve_redirects("https://soundcloud.com/nikita-remezov", _raise_ssl_timeout, observation_date=fixed_date)
+    assert ssl_timeout_res["status"] == "timeout", f"Expected timeout for SSL handshake timeout, got {ssl_timeout_res}"
+    assert ssl_timeout_res["recommendation"]["action"] == "keep_pending_manual_review"
+
+    sock_timeout_res = resolve_redirects("https://soundcloud.com/nikita-remezov", _raise_socket_timeout, observation_date=fixed_date)
+    assert sock_timeout_res["status"] == "timeout", f"Expected timeout for wrapped socket timeout, got {sock_timeout_res}"
+
+    dns_err_res = resolve_redirects("https://example.org/dns-fail", _raise_dns_error, observation_date=fixed_date)
+    assert dns_err_res["status"] == "transient_failure", f"Expected transient_failure for DNS error, got {dns_err_res}"
 
     # 3. Failing assertions must raise AssertionError (causing non-zero exit in __main__).
     loop_failed = False

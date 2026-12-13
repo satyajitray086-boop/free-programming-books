@@ -4,24 +4,23 @@
   "concurrency": 1,
   "timeout_seconds": 8.0,
   "max_requests_budget": 5,
-  "observed_on": "2026-12-11",
+  "observed_on": "2026-12-13",
   "results": [
     {
       "line": 24,
       "section": "Информационные технологии и безопасность",
       "name": "Квант безопасности",
       "url": "https://soundcloud.com/nikita-remezov",
-      "status": "transient_failure",
+      "status": "timeout",
       "final_url": "https://soundcloud.com/nikita-remezov",
       "requests_used": 0,
       "chain": [],
-      "observed_on": "2026-12-11",
-      "error": "<urlopen error _ssl.c:1064: The handshake operation timed out>",
+      "observed_on": "2026-12-13",
       "recommendation": {
         "action": "keep_pending_manual_review",
         "official_url": null,
-        "observed_on": "2026-12-11",
-        "reason": "Network/TLS error encountered; keep pending manual review."
+        "observed_on": "2026-12-13",
+        "reason": "Automated request timed out; do not remove based on a single failure."
       }
     },
     {
@@ -40,11 +39,11 @@
           "location": null
         }
       ],
-      "observed_on": "2026-12-11",
+      "observed_on": "2026-12-13",
       "recommendation": {
         "action": "keep",
         "official_url": "https://linkmeup.ru",
-        "observed_on": "2026-12-11",
+        "observed_on": "2026-12-13",
         "reason": "URL returned HTTP 200 OK directly."
       }
     },
@@ -64,11 +63,11 @@
           "location": null
         }
       ],
-      "observed_on": "2026-12-11",
+      "observed_on": "2026-12-13",
       "recommendation": {
         "action": "keep",
         "official_url": "https://podster.fm/podcasts/noisebit",
-        "observed_on": "2026-12-11",
+        "observed_on": "2026-12-13",
         "reason": "URL returned HTTP 200 OK directly."
       }
     }

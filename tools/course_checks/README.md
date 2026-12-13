@@ -1,4 +1,3 @@
-# Course Checkers
 # Course Checks
 
 ## R10-T001 Checker (`r10-t001.py`)
@@ -65,6 +64,15 @@ Print the duplicate-detection JSON report:
 
 ```bash
 python3 tools/course_checks/r10-t003.py
+```
+
+### Fixtures
+
+- `fixtures/r10-t003-success.md`: Verifies `### Index` and fenced-code links are ignored, source line numbers are retained, and distinct `#fragment` anchors and `?query` parameters are not merged.
+- `fixtures/r10-t003-failure.md`: Verifies both exact duplicate URLs and conservative URL-normalization matches are detected with source line numbers and manual-review pairs.
+
+---
+
 ## R10-T002 Checker (`r10-t002.py`)
 
 Bounded redirect verification parser and self-test checker for `casts/free-podcasts-screencasts-ru.md` (`### Информационные технологии и безопасность`).
@@ -83,6 +91,33 @@ Bounded redirect verification parser and self-test checker for `casts/free-podca
 - Resolves redirects with a bounded request budget (`max_requests = 5`) and distinguishes `ok` (`200`), `moved` (`301`/`308` -> `200`), `temporary_redirect` (`302`/`303`/`307` -> `200`), `redirect_loop`, `timeout`, `transient_failure` (`429`/`5xx`/network errors), `login_wall` (`401`/`403`/login endpoints), and `budget_exceeded`.
 - Never recommends deleting a resource on a single automated failure (`keep_pending_manual_review`).
 - Live mode (`--live`) checks only the fixed 3 selected entries sequentially (`concurrency = 1`, `timeout = 8.0s`) and records `final_url` and `observed_on`.
+
+### Usage
+
+Run the offline self-test (exits non-zero on assertion failure):
+
+```bash
+python3 tools/course_checks/r10-t002.py --self-test
+```
+
+Print the offline fixture and target-entry report JSON:
+
+```bash
+python3 tools/course_checks/r10-t002.py
+```
+
+Run the bounded live check on the 3 selected entries:
+
+```bash
+python3 tools/course_checks/r10-t002.py --live
+```
+
+### Fixtures
+
+- `fixtures/r10-t002-success.md`: Verifies scoped parsing (ignores `### Index`, fenced code blocks, and out-of-scope sections), 1-based line retention, `200` (`ok`), and `301 -> 200` (`moved`).
+- `fixtures/r10-t002-failure.md`: Verifies classification of `redirect_loop`, `timeout`, `transient_failure`, `login_wall`, and `budget_exceeded` without recommending removal.
+- `fixtures/r10-t002-responses.json`: Deterministic offline hop responses for the success and failure fixtures.
+
 ## R10-T004 Checker (`r10-t004.py`)
 
 Category-placement and heading-consistency checker and self-test for `books/free-programming-books-ur.md` (scoped to `### <a id="cplusplus"></a>C++` and `### HTML`).
@@ -107,19 +142,6 @@ Category-placement and heading-consistency checker and self-test for `books/free
 Run the offline self-test (exits non-zero on assertion failure):
 
 ```bash
-python3 tools/course_checks/r10-t002.py --self-test
-```
-
-Print the offline fixture and target-entry report JSON:
-
-```bash
-python3 tools/course_checks/r10-t002.py
-```
-
-Run the bounded live check on the 3 selected entries:
-
-```bash
-python3 tools/course_checks/r10-t002.py --live
 python3 tools/course_checks/r10-t004.py --self-test
 ```
 
@@ -137,11 +159,6 @@ python3 tools/course_checks/r10-t004.py --live
 
 ### Fixtures
 
-- `fixtures/r10-t003-success.md`: Verifies `### Index` and fenced-code links are ignored, source line numbers are retained, and distinct `#fragment` anchors and `?query` parameters are not merged.
-- `fixtures/r10-t003-failure.md`: Verifies both exact duplicate URLs and conservative URL-normalization matches are detected with source line numbers and manual-review pairs.
-- `fixtures/r10-t002-success.md`: Verifies scoped parsing (ignores `### Index`, fenced code blocks, and out-of-scope sections), 1-based line retention, `200` (`ok`), and `301 -> 200` (`moved`).
-- `fixtures/r10-t002-failure.md`: Verifies classification of `redirect_loop`, `timeout`, `transient_failure`, `login_wall`, and `budget_exceeded` without recommending removal.
-- `fixtures/r10-t002-responses.json`: Deterministic offline hop responses for the success and failure fixtures.
 - `fixtures/r10-t004-success.md`: Verifies scoped parsing (ignores `### Index`, fenced code blocks, and `### Python`), 1-based line retention, valid anchor-stripped headings, and preservation of keyword-containing titles (`C++ for Python Developers`, `HTML5 and JavaScript Primer`) without keyword-only reclassification.
 - `fixtures/r10-t004-failure.md`: Verifies detection of repeated headings (`HTML` at lines 18 and 23), misplaced headings (`C++` after `Python`, plus `### Index` order mismatch), and a deliberately misplaced entry (`Learn Python Step by Step` at line 20 under `HTML`) with a proposed move citing its actual subject.
 - `fixtures/r10-t004-subject-evidence.json`: Deterministic offline subject evidence for the selected target entries and fixture test cases.
